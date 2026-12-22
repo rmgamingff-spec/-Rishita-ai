@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private personal preferences and voice personality configuration for the owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 180 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "ownerNickname": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "language": { "type": "string", "enum": ["auto", "bn", "hi", "en"] },
+        "voiceName": { "type": "string", "enum": ["Kore", "Zephyr", "Puck", "Charon", "Fenrir"] },
+        "voiceStyle": { "type": "string", "maxLength": 400 },
+        "useVoiceDesign": { "type": "boolean" },
+        "ttsEngine": { "type": "string", "enum": ["gemini", "browser"] },
+        "autoSpeak": { "type": "boolean" },
+        "wakeWordEnabled": { "type": "boolean" },
+        "customInstructions": { "type": "string", "maxLength": 2000 },
+        "requireActionConfirmation": { "type": "boolean" },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "mood": { "type": "string", "enum": ["happy", "normal", "annoyed", "angry"] },
+        "annoyanceScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "lastInteractionAt": { "type": "string", "maxLength": 64 },
+        "replyDelayEnabled": { "type": "boolean" },
+        "emergencyContactName": { "type": "string", "maxLength": 80 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 32 },
+        "emergencyCountdownSec": { "type": "integer", "minimum": 5, "maximum": 10 },
+        "emergencyIncludeLocation": { "type": "boolean" },
+        "emergencyAutoSms": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "ownerNickname",
+        "language",
+        "voiceName",
+        "ttsEngine",
+        "autoSpeak",
+        "wakeWordEnabled",
+        "requireActionConfirmation",
+        "theme",
+        "updatedAt"
+      ]
+    },
+    "AuthorizedDevice": {
+      "title": "AuthorizedDevice",
+      "description": "An authorized personal device connected to the owner account.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "platform": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "userAgent": { "type": "string", "maxLength": 300 },
+        "revoked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "platform", "revoked", "createdAt", "lastActiveAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "Persistent personal memory, preference, fact, or instruction.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["preference", "fact", "instruction", "routine"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "pinned": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["manual", "chat", "camera"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "category", "content", "pinned", "source", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A persistent AI conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "language": { "type": "string", "enum": ["auto", "bn", "hi", "en"] },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "language", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message within a conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "text", "createdAt"]
+    },
+    "NoteItem": {
+      "title": "NoteItem",
+      "description": "A personal note or task checklist.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "content": { "type": "string", "maxLength": 15000 },
+        "category": { "type": "string", "maxLength": 50 },
+        "pinned": { "type": "boolean" },
+        "isChecklist": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "content", "category", "pinned", "isChecklist", "createdAt", "updatedAt"]
+    },
+    "ReminderItem": {
+      "title": "ReminderItem",
+      "description": "A scheduled reminder, alarm, or recurring task.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "dueAt": { "type": "string", "maxLength": 64 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "repeat": { "type": "string", "enum": ["none", "daily", "weekly"] },
+        "completed": { "type": "boolean" },
+        "notified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "dueAt", "priority", "repeat", "completed", "notified", "createdAt", "updatedAt"]
+    },
+    "AutomationItem": {
+      "title": "AutomationItem",
+      "description": "A smart automation rule triggered by voice, time, or manual run.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "triggerType": { "type": "string", "enum": ["voice", "time", "manual"] },
+        "triggerValue": { "type": "string", "maxLength": 200 },
+        "actionType": { "type": "string", "enum": ["speak", "notify", "ai_brief", "open_url"] },
+        "actionValue": { "type": "string", "maxLength": 1000 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "triggerType", "triggerValue", "actionType", "actionValue", "enabled", "createdAt", "updatedAt"]
+    },
+    "DocumentItem": {
+      "title": "DocumentItem",
+      "description": "A saved document, report, letter, or CSV spreadsheet draft.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "docType": { "type": "string", "enum": ["pdf", "word", "excel", "note"] },
+        "content": { "type": "string", "maxLength": 40000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "docType", "content", "createdAt", "updatedAt"]
+    },
+    "EmergencyEvent": {
+      "title": "EmergencyEvent",
+      "description": "Logged emergency countdown, cancellation, call attempt, or offline-queued safety event.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "triggerPhrase": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["triggered", "cancelled", "dialed", "queued_offline"] },
+        "contactName": { "type": "string", "maxLength": 80 },
+        "contactPhone": { "type": "string", "maxLength": 32 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "smsPrepared": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["chat", "voice", "manual_sos"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "triggerPhrase", "status", "contactName", "contactPhone", "smsPrepared", "source", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner profile, voice personality, and security settings."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/AuthorizedDevice" },
+      "description": "Owner-authorized personal devices for multi-device account management."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "Persistent personal memories, facts, preferences, and instructions."
+    },
+    "/users/{userId}/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Persistent AI conversation threads."
+    },
+    "/users/{userId}/conversations/{convId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside an owner conversation thread."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/NoteItem" },
+      "description": "Personal notes and checklists."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderItem" },
+      "description": "Reminders, alarms, and scheduled tasks."
+    },
+    "/users/{userId}/automations/{automationId}": {
+      "schema": { "$ref": "#/entities/AutomationItem" },
+      "description": "Smart automation routines."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/DocumentItem" },
+      "description": "Saved PDF, Word, Excel, and text documents."
+    },
+    "/users/{userId}/emergencyEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/EmergencyEvent" },
+      "description": "Emergency safety trigger and call/SMS history log for the owner."
+    }
+  }
+}

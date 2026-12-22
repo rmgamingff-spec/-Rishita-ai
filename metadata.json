@@ -1,0 +1,6 @@
+{
+  "name": "RISHITA AI ADVANCED",
+  "description": "Private personal multilingual AI assistant for Papa featuring Bengali/Hindi/English voice interaction, Hey Rishita wake-word, persistent memory, AI camera OCR, smart automation, notes, reminders, PDF/Word/Excel documents, and Android-ready PWA device controls.",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

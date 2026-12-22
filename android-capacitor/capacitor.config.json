@@ -1,0 +1,21 @@
+{
+  "appId": "com.rishita.ai.personal",
+  "appName": "RISHITA AI",
+  "webDir": "dist",
+  "server": {
+    "url": "https://ais-pre-lrom5hxgk4sngxae2pk42g-1036502449987.asia-northeast1.run.app",
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": [
+      "*.run.app",
+      "*.firebaseapp.com",
+      "*.googleapis.com",
+      "accounts.google.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  }
+}

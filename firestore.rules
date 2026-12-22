@@ -1,0 +1,365 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'ownerNickname', 'language', 'voiceName', 'ttsEngine',
+        'autoSpeak', 'wakeWordEnabled', 'requireActionConfirmation', 'theme', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'email', 'displayName', 'ownerNickname', 'language', 'voiceName',
+        'voiceStyle', 'useVoiceDesign', 'ttsEngine', 'autoSpeak', 'wakeWordEnabled',
+        'customInstructions', 'requireActionConfirmation', 'theme',
+        'mood', 'annoyanceScore', 'lastInteractionAt', 'replyDelayEnabled',
+        'emergencyContactName', 'emergencyContactPhone', 'emergencyCountdownSec',
+        'emergencyIncludeLocation', 'emergencyAutoSms',
+        'updatedAt'
+      ])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && (!('email' in data) || (data.email is string && data.email.size() <= 180))
+      && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+      && data.ownerNickname is string && data.ownerNickname.size() >= 1 && data.ownerNickname.size() <= 40
+      && data.language in ['auto', 'bn', 'hi', 'en']
+      && data.voiceName in ['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']
+      && (!('voiceStyle' in data) || (data.voiceStyle is string && data.voiceStyle.size() <= 400))
+      && (!('useVoiceDesign' in data) || data.useVoiceDesign is bool)
+      && data.ttsEngine in ['gemini', 'browser']
+      && data.autoSpeak is bool
+      && data.wakeWordEnabled is bool
+      && (!('customInstructions' in data) || (data.customInstructions is string && data.customInstructions.size() <= 2000))
+      && data.requireActionConfirmation is bool
+      && data.theme in ['light', 'dark']
+      && (!('mood' in data) || data.mood in ['happy', 'normal', 'annoyed', 'angry'])
+      && (!('annoyanceScore' in data) || (data.annoyanceScore is int && data.annoyanceScore >= 0 && data.annoyanceScore <= 100))
+      && (!('lastInteractionAt' in data) || (data.lastInteractionAt is string && data.lastInteractionAt.size() <= 64))
+      && (!('replyDelayEnabled' in data) || data.replyDelayEnabled is bool)
+      && (!('emergencyContactName' in data) || (data.emergencyContactName is string && data.emergencyContactName.size() <= 80))
+      && (!('emergencyContactPhone' in data) || (data.emergencyContactPhone is string && data.emergencyContactPhone.size() <= 32))
+      && (!('emergencyCountdownSec' in data) || (data.emergencyCountdownSec is int && data.emergencyCountdownSec >= 5 && data.emergencyCountdownSec <= 10))
+      && (!('emergencyIncludeLocation' in data) || data.emergencyIncludeLocation is bool)
+      && (!('emergencyAutoSms' in data) || data.emergencyAutoSms is bool)
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDevice(data, userId) {
+      return data.keys().hasAll(['ownerId', 'label', 'platform', 'revoked', 'createdAt', 'lastActiveAt'])
+      && data.keys().hasOnly(['ownerId', 'label', 'platform', 'userAgent', 'revoked', 'createdAt', 'lastActiveAt'])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+      && data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 60
+      && (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 300))
+      && data.revoked is bool
+      && data.createdAt is timestamp
+      && data.lastActiveAt is timestamp;
+    }
+
+    function isValidMemory(data, userId) {
+      return data.keys().hasAll(['ownerId', 'category', 'content', 'pinned', 'source', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'category', 'content', 'pinned', 'source', 'createdAt', 'updatedAt'])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.category in ['preference', 'fact', 'instruction', 'routine']
+      && data.content is string && data.content.size() >= 1 && data.content.size() <= 1500
+      && data.pinned is bool
+      && data.source in ['manual', 'chat', 'camera']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'language', 'messageCount', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'title', 'language', 'messageCount', 'createdAt', 'updatedAt'])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+      && data.language in ['auto', 'bn', 'hi', 'en']
+      && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'role', 'text', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'role', 'text', 'createdAt'])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.role in ['user', 'assistant']
+      && data.text is string && data.text.size() >= 1 && data.text.size() <= 12000
+      && data.createdAt is timestamp;
+    }
+
+    function isValidNote(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'content', 'category', 'pinned', 'isChecklist', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'title', 'content', 'category', 'pinned', 'isChecklist', 'createdAt', 'updatedAt'])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+      && data.content is string && data.content.size() <= 15000
+      && data.category is string && data.category.size() <= 50
+      && data.pinned is bool
+      && data.isChecklist is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'dueAt', 'priority', 'repeat', 'completed', 'notified', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'title', 'dueAt', 'priority', 'repeat', 'completed', 'notified', 'createdAt', 'updatedAt'])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+      && data.dueAt is string && data.dueAt.size() <= 64
+      && data.priority in ['low', 'medium', 'high']
+      && data.repeat in ['none', 'daily', 'weekly']
+      && data.completed is bool
+      && data.notified is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAutomation(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'triggerType', 'triggerValue', 'actionType', 'actionValue', 'enabled', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'name', 'triggerType', 'triggerValue', 'actionType', 'actionValue', 'enabled', 'createdAt', 'updatedAt'])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+      && data.triggerType in ['voice', 'time', 'manual']
+      && data.triggerValue is string && data.triggerValue.size() <= 200
+      && data.actionType in ['speak', 'notify', 'ai_brief', 'open_url']
+      && data.actionValue is string && data.actionValue.size() <= 1000
+      && data.enabled is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDocument(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'docType', 'content', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'title', 'docType', 'content', 'createdAt', 'updatedAt'])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+      && data.docType in ['pdf', 'word', 'excel', 'note']
+      && data.content is string && data.content.size() <= 40000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidEmergencyEvent(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'triggerPhrase', 'status', 'contactName', 'contactPhone',
+        'smsPrepared', 'source', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'triggerPhrase', 'status', 'contactName', 'contactPhone',
+        'lat', 'lng', 'smsPrepared', 'source', 'createdAt'
+      ])
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.triggerPhrase is string && data.triggerPhrase.size() >= 1 && data.triggerPhrase.size() <= 240
+      && data.status in ['triggered', 'cancelled', 'dialed', 'queued_offline']
+      && data.contactName is string && data.contactName.size() <= 80
+      && data.contactPhone is string && data.contactPhone.size() <= 32
+      && (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+      && (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180))
+      && data.smsPrepared is bool
+      && data.source in ['chat', 'voice', 'manual_sos']
+      && data.createdAt is timestamp;
+    }
+
+    // Strict private owner profile
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId) && docId == 'profile';
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(docId) && docId == 'profile'
+        && isValidProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(docId) && docId == 'profile'
+        && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'ownerNickname', 'language', 'voiceName',
+          'voiceStyle', 'useVoiceDesign', 'ttsEngine', 'autoSpeak', 'wakeWordEnabled',
+          'customInstructions', 'requireActionConfirmation', 'theme',
+          'mood', 'annoyanceScore', 'lastInteractionAt', 'replyDelayEnabled',
+          'emergencyContactName', 'emergencyContactPhone', 'emergencyCountdownSec',
+          'emergencyIncludeLocation', 'emergencyAutoSms',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(docId) && docId == 'profile';
+    }
+
+    // Authorized devices
+    match /users/{userId}/devices/{deviceId} {
+      allow get: if isOwner(userId) && isValidId(deviceId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(deviceId)
+        && isValidDevice(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().lastActiveAt == request.time;
+      allow update: if isOwner(userId) && isValidId(deviceId)
+        && isValidDevice(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastActiveAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'platform', 'userAgent', 'revoked', 'lastActiveAt']);
+      allow delete: if isOwner(userId) && isValidId(deviceId);
+    }
+
+    // Personal Memory Vault
+    match /users/{userId}/memories/{memoryId} {
+      allow get: if isOwner(userId) && isValidId(memoryId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(memoryId)
+        && isValidMemory(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(memoryId)
+        && isValidMemory(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'content', 'pinned', 'source', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(memoryId);
+    }
+
+    // Conversations & nested messages
+    match /users/{userId}/conversations/{convId} {
+      allow get: if isOwner(userId) && isValidId(convId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(convId)
+        && isValidConversation(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(convId)
+        && isValidConversation(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'language', 'messageCount', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(convId);
+
+      match /messages/{msgId} {
+        allow get: if isOwner(userId) && isValidId(convId) && isValidId(msgId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(convId) && isValidId(msgId)
+          && isValidMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/conversations/$(convId));
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(convId) && isValidId(msgId);
+      }
+    }
+
+    // Notes
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(noteId)
+        && isValidNote(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(noteId)
+        && isValidNote(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'pinned', 'isChecklist', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(noteId);
+    }
+
+    // Reminders
+    match /users/{userId}/reminders/{reminderId} {
+      allow get: if isOwner(userId) && isValidId(reminderId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(reminderId)
+        && isValidReminder(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(reminderId)
+        && isValidReminder(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'dueAt', 'priority', 'repeat', 'completed', 'notified', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(reminderId);
+    }
+
+    // Smart Automations
+    match /users/{userId}/automations/{automationId} {
+      allow get: if isOwner(userId) && isValidId(automationId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(automationId)
+        && isValidAutomation(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(automationId)
+        && isValidAutomation(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'triggerType', 'triggerValue', 'actionType', 'actionValue', 'enabled', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(automationId);
+    }
+
+    // Documents Studio
+    match /users/{userId}/documents/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(docId)
+        && isValidDocument(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(docId)
+        && isValidDocument(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'docType', 'content', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    // Emergency Safety Events Log
+    match /users/{userId}/emergencyEvents/{eventId} {
+      allow get: if isOwner(userId) && isValidId(eventId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(eventId)
+        && isValidEmergencyEvent(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(eventId);
+    }
+  }
+}

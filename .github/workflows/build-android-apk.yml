@@ -1,0 +1,127 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "android-capacitor/**"
+      - ".github/workflows/build-android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install web dependencies and build PWA dist
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run build
+          test -f dist/index.html
+
+      - name: Scaffold Capacitor 6 Android project and apply patches
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/rishita-cap
+          mkdir -p /tmp/rishita-cap
+          cp -r "$GITHUB_WORKSPACE/dist" /tmp/rishita-cap/dist
+          cp "$GITHUB_WORKSPACE/android-capacitor/capacitor.config.json" /tmp/rishita-cap/capacitor.config.json
+          cd /tmp/rishita-cap
+          npm init -y
+          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap add android
+
+          # Copy Kotlin native helper sources & XML resources
+          mkdir -p android/app/src/main/java/com/rishita/ai
+          cp "$GITHUB_WORKSPACE"/android-capacitor/kotlin/com/rishita/ai/*.kt android/app/src/main/java/com/rishita/ai/
+          mkdir -p android/app/src/main/res/xml android/app/src/main/res/values
+          cp "$GITHUB_WORKSPACE"/android-capacitor/res/xml/accessibility_service_config.xml android/app/src/main/res/xml/
+          cp "$GITHUB_WORKSPACE"/android-capacitor/res/values/strings.xml android/app/src/main/res/values/rishita_strings.xml
+
+          # Merge permissions, features, queries, security flags, services, and Kotlin Gradle config
+          node "$GITHUB_WORKSPACE/android-capacitor/prepare-android.mjs" /tmp/rishita-cap/android
+
+          npx cap sync android
+
+      - name: Generate Android launcher icons from PWA icons
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image, ImageDraw
+
+          src_any = os.path.join(os.environ["GITHUB_WORKSPACE"], "public", "pwa-512x512.png")
+          src_mask = os.path.join(os.environ["GITHUB_WORKSPACE"], "public", "pwa-maskable-512x512.png")
+          res_dir = "/tmp/rishita-cap/android/app/src/main/res"
+
+          im_any = Image.open(src_any).convert("RGBA")
+          im_mask = Image.open(src_mask).convert("RGBA")
+
+          densities = {
+              "mipmap-mdpi": (48, 108),
+              "mipmap-hdpi": (72, 162),
+              "mipmap-xhdpi": (96, 216),
+              "mipmap-xxhdpi": (144, 324),
+              "mipmap-xxxhdpi": (192, 432),
+          }
+
+          for folder, (legacy_sz, fg_sz) in densities.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              icon = im_any.resize((legacy_sz, legacy_sz), Image.Resampling.LANCZOS)
+              icon.save(os.path.join(out_dir, "ic_launcher.png"))
+
+              mask = Image.new("L", (legacy_sz, legacy_sz), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, legacy_sz - 1, legacy_sz - 1), fill=255)
+              round_icon = Image.new("RGBA", (legacy_sz, legacy_sz), (0, 0, 0, 0))
+              round_icon.paste(icon, (0, 0), mask)
+              round_icon.save(os.path.join(out_dir, "ic_launcher_round.png"))
+
+              fg = im_mask.resize((fg_sz, fg_sz), Image.Resampling.LANCZOS)
+              fg.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+          print("Generated Android launcher icons successfully.")
+          PY
+
+      - name: Build Debug APK with Gradle
+        run: |
+          set -euo pipefail
+          cd /tmp/rishita-cap/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          APK_PATH="/tmp/rishita-cap/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK_PATH"
+          ls -lh "$APK_PATH"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rishita-ai-debug-apk
+          path: /tmp/rishita-cap/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error
