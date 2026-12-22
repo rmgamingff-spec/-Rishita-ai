@@ -35,10 +35,6 @@ jobs:
           java-version: "17"
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          accept-android-sdk-licenses: true
-          packages: "platform-tools- name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
@@ -46,7 +42,7 @@ jobs:
             platform-tools
             platforms;android-34
             build-tools;34.0.0
-            platforms;android-34 build-tools;34.0.0"
+          
 
       - name: Install web dependencies and build PWA dist
         run: |
